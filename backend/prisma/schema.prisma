@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Tier {
+  BRONZE
+  SILVER
+  GOLD
+  DIAMOND
+}
+
+enum ProposalCategory {
+  GENERAL
+  TREASURY
+  TECHNICAL
+  COMMUNITY
+}
+
+model User {
+  id            String    @id @default(cuid())
+  walletAddress String    @unique
+  nonce         String    @default(uuid())
+  tokenId       Int?
+  tier          Tier?
+  points        Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  posts         Post[]
+  comments      Comment[]
+  votes         Vote[]
+  pointsHistory PointsHistory[]
+  audioSessions AudioSession[]
+
+  @@index([walletAddress])
+  @@index([tier])
+  @@index([points])
+}
+
+model Post {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  minTier     Tier     @default(BRONZE)
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+  comments    Comment[]
+  likes       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([minTier])
+  @@index([createdAt])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([postId])
+  @@index([authorId])
+}
+
+model Proposal {
+  id              String           @id @default(cuid())
+  proposalId      String           @unique
+  title           String
+  description     String
+  category        ProposalCategory
+  ipfsHash        String?
+  proposer        String
+  votesFor        Int              @default(0)
+  votesAgainst    Int              @default(0)
+  votesAbstain    Int              @default(0)
+  status          String           @default("pending")
+  startBlock      Int
+  endBlock        Int
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  votes           Vote[]
+
+  @@index([proposalId])
+  @@index([status])
+}
+
+model Vote {
+  id          String   @id @default(cuid())
+  proposalId  String
+  proposal    Proposal @relation(fields: [proposalId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  support     Int      // 0=against, 1=for, 2=abstain
+  votingPower Int
+  createdAt   DateTime @default(now())
+
+  @@unique([proposalId, userId])
+  @@index([proposalId])
+  @@index([userId])
+}
+
+model PointsHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  amount    Int
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model AudioRoom {
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+  minTier     Tier           @default(BRONZE)
+  maxUsers    Int            @default(10)
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  sessions    AudioSession[]
+
+  @@index([isActive])
+  @@index([minTier])
+}
+
+model AudioSession {
+  id        String    @id @default(cuid())
+  roomId    String
+  room      AudioRoom @relation(fields: [roomId], references: [id])
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  joinedAt  DateTime  @default(now())
+  leftAt    DateTime?
+
+  @@index([roomId])
+  @@index([userId])
+}
